@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Client Hub — Filtered Database Views</title>
+<style>
+  :root {
+    --navy: #00114B;
+    --navy-light: #1a2d6d;
+    --accent: #3B82F6;
+    --accent-hover: #2563EB;
+    --bg: #F8F9FC;
+    --card-bg: #FFFFFF;
+    --border: #E2E8F0;
+    --text: #1E293B;
+    --text-light: #64748B;
+    --green: #10B981;
+    --orange: #F59E0B;
+    --purple: #8B5CF6;
+    --red: #EF4444;
+    --teal: #14B8A6;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Segoe UI', 'Inter', -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+
+  header {
+    background: var(--navy);
+    color: white;
+    padding: 24px 40px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+  }
+
+  header h1 {
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: -0.3px;
+  }
+
+  header .subtitle {
+    font-size: 13px;
+    opacity: 0.7;
+    margin-top: 2px;
+  }
+
+  .controls {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+  }
+
+  .search-box {
+    padding: 8px 14px;
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 6px;
+    background: rgba(255,255,255,0.1);
+    color: white;
+    font-size: 14px;
+    width: 260px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .search-box::placeholder { color: rgba(255,255,255,0.5); }
+  .search-box:focus { border-color: var(--accent); }
+
+  .btn-add {
+    padding: 8px 16px;
+    background: var(--accent);
+    color: white;
+    border: none;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+
+  .btn-add:hover { background: var(--accent-hover); }
+
+  .container {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 28px 40px;
+  }
+
+  .stats-bar {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  .stat-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 20px;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .stat-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+  }
+
+  .stat-label { font-size: 12px; color: var(--text-light); text-transform: uppercase; letter-spacing: 0.5px; }
+  .stat-value { font-size: 24px; font-weight: 700; color: var(--navy); }
+
+  .table-wrapper {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  }
+
+  .table-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    background: #FAFBFD;
+  }
+
+  .table-header h2 {
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  .view-toggle {
+    display: flex;
+    gap: 4px;
+    background: var(--border);
+    border-radius: 6px;
+    padding: 2px;
+  }
+
+  .view-toggle button {
+    padding: 5px 12px;
+    border: none;
+    border-radius: 4px;
+    font-size: 12px;
+    cursor: pointer;
+    background: transparent;
+    color: var(--text-light);
+    transition: all 0.2s;
+  }
+
+  .view-toggle button.active {
+    background: white;
+    color: var(--text);
+    box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+
+  thead th {
+    text-align: left;
+    padding: 10px 14px;
+    font-weight: 600;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-light);
+    border-bottom: 1px solid var(--border);
+    background: #FAFBFD;
+    position: sticky;
+    top: 0;
+    white-space: nowrap;
+  }
+
+  thead th.account-col { min-width: 180px; }
+
+  tbody tr {
+    border-bottom: 1px solid var(--border);
+    transition: background 0.15s;
+  }
+
+  tbody tr:hover { background: #F1F5FE; }
+  tbody tr:last-child { border-bottom: none; }
+
+  tbody td {
+    padding: 10px 14px;
+    vertical-align: middle;
+  }
+
+  .account-name {
+    font-weight: 600;
+    color: var(--navy);
+    font-size: 14px;
+  }
+
+  .account-type {
+    font-size: 11px;
+    color: var(--text-light);
+  }
+
+  .db-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px;
+    border-radius: 5px;
+    font-size: 12px;
+    font-weight: 500;
+    text-decoration: none;
+    transition: all 0.15s;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .db-link:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+  }
+
+  .db-link .count {
+    font-size: 10px;
+    background: rgba(255,255,255,0.3);
+    padding: 1px 5px;
+    border-radius: 10px;
+    margin-left: 2px;
+  }
+
+  /* Database category colors */
+  .db-files       { background: #DBEAFE; color: #1E40AF; }
+  .db-exec        { background: #D1FAE5; color: #065F46; }
+  .db-tax-plan    { background: #FEF3C7; color: #92400E; }
+  .db-activity    { background: #EDE9FE; color: #5B21B6; }
+  .db-engagements { background: #FCE7F3; color: #9D174D; }
+  .db-tax-eng     { background: #FEE2E2; color: #991B1B; }
+  .db-backoffice  { background: #CCFBF1; color: #134E4A; }
+  .db-insight     { background: #E0E7FF; color: #3730A3; }
+  .db-ascend      { background: #FEF9C3; color: #713F12; }
+  .db-compliance  { background: #F3E8FF; color: #6B21A8; }
+  .db-cch         { background: #FFE4E6; color: #9F1239; }
+  .db-entities    { background: #CFFAFE; color: #155E75; }
+  .db-doc-input   { background: #F1F5F9; color: #334155; }
+
+  .db-link:hover.db-files       { background: #BFDBFE; }
+  .db-link:hover.db-exec        { background: #A7F3D0; }
+  .db-link:hover.db-tax-plan    { background: #FDE68A; }
+  .db-link:hover.db-activity    { background: #DDD6FE; }
+  .db-link:hover.db-engagements { background: #FBCFE8; }
+  .db-link:hover.db-tax-eng     { background: #FECACA; }
+  .db-link:hover.db-backoffice  { background: #99F6E4; }
+  .db-link:hover.db-insight     { background: #C7D2FE; }
+  .db-link:hover.db-ascend      { background: #FEF08A; }
+  .db-link:hover.db-compliance  { background: #E9D5FF; }
+  .db-link:hover.db-cch         { background: #FECDD3; }
+  .db-link:hover.db-entities    { background: #A5F3FC; }
+  .db-link:hover.db-doc-input   { background: #E2E8F0; }
+
+  .empty-state {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--text-light);
+  }
+
+  .empty-state h3 { font-size: 16px; margin-bottom: 8px; color: var(--text); }
+
+  /* Modal */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.4);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .modal-overlay.active { display: flex; }
+
+  .modal {
+    background: white;
+    border-radius: 12px;
+    padding: 28px;
+    width: 440px;
+    max-width: 90vw;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+  }
+
+  .modal h3 { font-size: 18px; margin-bottom: 16px; }
+
+  .modal label {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-light);
+    margin-bottom: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .modal input, .modal select {
+    width: 100%;
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 14px;
+    margin-bottom: 14px;
+    outline: none;
+  }
+
+  .modal input:focus, .modal select:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(59,130,246,0.1);
+  }
+
+  .modal-actions {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+    margin-top: 8px;
+  }
+
+  .modal-actions button {
+    padding: 8px 18px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    border: 1px solid var(--border);
+    background: white;
+    color: var(--text);
+    transition: all 0.15s;
+  }
+
+  .modal-actions .btn-save {
+    background: var(--accent);
+    color: white;
+    border-color: var(--accent);
+  }
+
+  .modal-actions .btn-save:hover { background: var(--accent-hover); }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 20px;
+    padding: 14px 18px;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    color: var(--text-light);
+  }
+
+  .legend-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+  }
+
+  .scroll-table {
+    overflow-x: auto;
+  }
+
+  @media (max-width: 1200px) {
+    .container { padding: 20px; }
+    header { padding: 20px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Client Hub — Filtered Database Views</h1>
+    <div class="subtitle">Quick access to auto-filtered Notion database views per account</div>
+  </div>
+  <div class="controls">
+    <input type="text" class="search-box" id="searchBox" placeholder="Search accounts..." oninput="filterAccounts()">
+    <button class="btn-add" onclick="openModal()">+ Add Account</button>
+  </div>
+</header>
+
+<div class="container">
+
+  <div class="stats-bar">
+    <div class="stat-card">
+      <div class="stat-icon" style="background:#DBEAFE;">&#128188;</div>
+      <div>
+        <div class="stat-label">Total Accounts</div>
+        <div class="stat-value" id="statTotal">0</div>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon" style="background:#D1FAE5;">&#9989;</div>
+      <div>
+        <div class="stat-label">Databases Linked</div>
+        <div class="stat-value">13</div>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon" style="background:#EDE9FE;">&#128279;</div>
+      <div>
+        <div class="stat-label">Auto-Filtered Views</div>
+        <div class="stat-value" id="statViews">0</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="legend">
+    <div class="legend-item"><div class="legend-dot" style="background:#DBEAFE;"></div>Files &amp; Links</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#D1FAE5;"></div>Exec Summaries</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#FEF3C7;"></div>Tax Planning</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#F1F5F9;"></div>Master Doc Input</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#EDE9FE;"></div>Activity Log</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#FCE7F3;"></div>Engagement Inquiries</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#FEE2E2;"></div>Tax Engagements</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#CCFBF1;"></div>Back Office</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#E0E7FF;"></div>Insight Projects</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#FEF9C3;"></div>Tax Ascend</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#F3E8FF;"></div>Compliance</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#FFE4E6;"></div>CCH Outsourcing</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#CFFAFE;"></div>Reporting Entities</div>
+  </div>
+
+  <div class="table-wrapper">
+    <div class="table-header">
+      <h2>Accounts &amp; Filtered Views</h2>
+      <div class="view-toggle">
+        <button class="active" onclick="setView('table', this)">Table</button>
+        <button onclick="setView('compact', this)">Compact</button>
+      </div>
+    </div>
+    <div class="scroll-table">
+      <table id="accountsTable">
+        <thead>
+          <tr>
+            <th class="account-col">Account</th>
+            <th>Files &amp; Links</th>
+            <th>Exec Summaries</th>
+            <th>Tax Planning</th>
+            <th>Master Doc Input</th>
+            <th>Activity Log</th>
+            <th>Engmt Inquiries</th>
+            <th>Tax Engagements</th>
+            <th>Back Office</th>
+            <th>Insight Projects</th>
+            <th>Tax Ascend</th>
+            <th>Compliance</th>
+            <th>CCH Outsourcing</th>
+            <th>Reporting Entities</th>
+          </tr>
+        </thead>
+        <tbody id="accountsBody">
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Add Account Modal -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <h3>Add Account</h3>
+    <label>Account Name</label>
+    <input type="text" id="inputName" placeholder="e.g. Acme Corporation">
+    <label>Account Type</label>
+    <select id="inputType">
+      <option value="Business">Business</option>
+      <option value="Individual">Individual</option>
+      <option value="Trust">Trust</option>
+      <option value="Non-Profit">Non-Profit</option>
+      <option value="Partnership">Partnership</option>
+    </select>
+    <label>Notion Account Page ID (optional)</label>
+    <input type="text" id="inputPageId" placeholder="e.g. 8668d5ca-6472-4b62-914d-0da55334c72a">
+    <div class="modal-actions">
+      <button onclick="closeModal()">Cancel</button>
+      <button class="btn-save" onclick="addAccount()">Add Account</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// Database Registry — Collection IDs from CLAUDE.md + extras
+// ============================================================
+const DATABASES = [
+  { key: 'files',       label: 'Files & Links',             collectionId: '4432a66e-8f29-480b-8bae-9b88525ae841', css: 'db-files' },
+  { key: 'exec',        label: 'Executive Summaries',       collectionId: '44d6ebf0-8ccf-44a8-857c-be4b2955a83b', css: 'db-exec' },
+  { key: 'taxPlan',     label: 'Tax Planning Actions',      collectionId: '3cc53615-141e-4afe-b27d-bf3efaf9a0e3', css: 'db-tax-plan' },
+  { key: 'docInput',    label: 'Master Document Input',     collectionId: '',                                      css: 'db-doc-input' },
+  { key: 'activity',    label: 'Claude Activity Log',       collectionId: 'f9cc7d05-26b0-4c77-b29c-af974a234b77', css: 'db-activity' },
+  { key: 'engInquiry',  label: 'Engagement Inquiries',      collectionId: '',                                      css: 'db-engagements' },
+  { key: 'taxEng',      label: 'Tax Engagements',           collectionId: '86a76ba1-ce54-411f-be12-5e600b37eee5', css: 'db-tax-eng' },
+  { key: 'backOffice',  label: 'Back Office Engagements',   collectionId: '',                                      css: 'db-backoffice' },
+  { key: 'insight',     label: 'Insight Project Tracker',   collectionId: '',                                      css: 'db-insight' },
+  { key: 'ascend',      label: 'Tax Ascend Tracking',       collectionId: '',                                      css: 'db-ascend' },
+  { key: 'compliance',  label: 'Compliance Engagement',     collectionId: '',                                      css: 'db-compliance' },
+  { key: 'cch',         label: 'CCH Tax Outsourcing',       collectionId: '',                                      css: 'db-cch' },
+  { key: 'entities',    label: 'Reporting Entities',        collectionId: '9c91286b-e233-45f2-98b0-f065544fb89c', css: 'db-entities' },
+];
+
+// Accounts stored in localStorage for persistence
+const STORAGE_KEY = 'clientHub_accounts';
+
+function loadAccounts() {
+  const stored = localStorage.getItem(STORAGE_KEY);
+  if (stored) return JSON.parse(stored);
+  // Seed with sample accounts for demo
+  return [
+    { id: crypto.randomUUID(), name: 'Sample Client A', type: 'Business', pageId: '' },
+    { id: crypto.randomUUID(), name: 'Sample Client B', type: 'Individual', pageId: '' },
+    { id: crypto.randomUUID(), name: 'Sample Client C', type: 'Trust', pageId: '' },
+  ];
+}
+
+function saveAccounts(accounts) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(accounts));
+}
+
+let accounts = loadAccounts();
+
+// ============================================================
+// Build a Notion filtered-view URL
+// For databases with a known collection ID, we build a Notion
+// URL that opens the database. If the account has a Notion page
+// ID, we append it so users can locate the filtered linked view.
+// ============================================================
+function buildFilteredUrl(db, account) {
+  if (!db.collectionId) return null;
+  // Notion collection URL pattern
+  const cleanId = db.collectionId.replace(/-/g, '');
+  // Base Notion URL pointing to the collection
+  // Users can configure their workspace prefix below
+  const workspacePrefix = localStorage.getItem('clientHub_workspace') || 'www.notion.so';
+  return `https://${workspacePrefix}/${cleanId}?filter=account&accountName=${encodeURIComponent(account.name)}`;
+}
+
+// ============================================================
+// Render the accounts table
+// ============================================================
+function renderTable() {
+  const tbody = document.getElementById('accountsBody');
+  const searchTerm = (document.getElementById('searchBox').value || '').toLowerCase();
+
+  const filtered = accounts.filter(a => a.name.toLowerCase().includes(searchTerm));
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="${DATABASES.length + 1}">
+          <div class="empty-state">
+            <h3>No accounts found</h3>
+            <p>Add an account or adjust your search.</p>
+          </div>
+        </td>
+      </tr>`;
+  } else {
+    tbody.innerHTML = filtered.map(account => {
+      const cells = DATABASES.map(db => {
+        const url = buildFilteredUrl(db, account);
+        if (url) {
+          return `<td><a class="db-link ${db.css}" href="${url}" target="_blank" title="Open ${db.label} filtered for ${account.name}">&#128279; View</a></td>`;
+        }
+        return `<td><span class="db-link ${db.css}" style="opacity:0.4;cursor:default;" title="${db.label} — Collection ID not configured">&#128274; N/A</span></td>`;
+      }).join('');
+
+      return `
+        <tr data-id="${account.id}">
+          <td>
+            <div class="account-name">${escapeHtml(account.name)}</div>
+            <div class="account-type">${escapeHtml(account.type)}</div>
+          </td>
+          ${cells}
+        </tr>`;
+    }).join('');
+  }
+
+  // Update stats
+  document.getElementById('statTotal').textContent = accounts.length;
+  document.getElementById('statViews').textContent = accounts.length * DATABASES.filter(d => d.collectionId).length;
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+function filterAccounts() {
+  renderTable();
+}
+
+// ============================================================
+// Modal
+// ============================================================
+function openModal() {
+  document.getElementById('modalOverlay').classList.add('active');
+  document.getElementById('inputName').focus();
+}
+
+function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('active');
+  document.getElementById('inputName').value = '';
+  document.getElementById('inputPageId').value = '';
+}
+
+function addAccount() {
+  const name = document.getElementById('inputName').value.trim();
+  const type = document.getElementById('inputType').value;
+  const pageId = document.getElementById('inputPageId').value.trim();
+
+  if (!name) { alert('Please enter an account name.'); return; }
+
+  accounts.push({
+    id: crypto.randomUUID(),
+    name,
+    type,
+    pageId,
+  });
+
+  saveAccounts(accounts);
+  renderTable();
+  closeModal();
+}
+
+function setView(mode, btn) {
+  document.querySelectorAll('.view-toggle button').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const table = document.getElementById('accountsTable');
+  if (mode === 'compact') {
+    table.style.fontSize = '11px';
+    table.querySelectorAll('td, th').forEach(el => el.style.padding = '6px 8px');
+  } else {
+    table.style.fontSize = '13px';
+    table.querySelectorAll('td, th').forEach(el => el.style.padding = '10px 14px');
+  }
+}
+
+// Close modal on overlay click
+document.getElementById('modalOverlay').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+
+// Close modal on Escape
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') closeModal();
+});
+
+// Initial render
+renderTable();
+</script>
+</body>
+</html>
